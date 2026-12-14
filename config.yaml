@@ -68,6 +68,8 @@ model:
   provider: magpie-anthropic
 voice:
   voice_chat_mode: gemini-live
+  gemini_live:
+    voice: Charon
 desktop:
   font_family: Atkinson Hyperlegible
 stt:

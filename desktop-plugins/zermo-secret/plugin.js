@@ -62,8 +62,8 @@ function ensureCss() {
 
 function SecretCard({ attrs }) {
   ensureCss();
-  const id = String(attrs?.id || "").trim();
   const name = String(attrs?.name || "").trim();
+  const id = String(attrs?.id || name || "card").trim();
   const label = String(attrs?.label || "\u79C1\u5BC6\u4FE1\u606F").trim();
   const purpose = String(attrs?.purpose || "\u672C\u673A\u52A0\u5BC6\u4FDD\u5B58\uFF0C\u4EE5\u540E\u53EF\u53CD\u590D\u4F7F\u7528\uFF0C\u660E\u6587\u4E0D\u8FDB\u804A\u5929\u8BB0\u5F55").trim();
   const fields = useMemo(() => {
@@ -226,12 +226,18 @@ function SecretCard({ attrs }) {
         className: "mt-2.5 flex flex-col gap-2",
         children: fields.map((field) => {
           const show = !!revealed[field];
+          const m = field.match(/^([^（(]+)[（(](.+)[）)]$/);
+          const titlePart = m ? m[1].trim() : field;
+          const hintPart = m ? m[2].trim() : "";
           return /* @__PURE__ */ jsxs("div", {
             className: "flex flex-col gap-1",
             children: [
-              /* @__PURE__ */ jsx("label", {
-                className: "text-[0.6875rem] text-(--ui-text-secondary)",
-                children: field
+              /* @__PURE__ */ jsxs("label", {
+                className: "flex flex-wrap items-baseline gap-1.5 text-[0.6875rem] font-medium text-(--ui-text-secondary)",
+                children: [
+                  /* @__PURE__ */ jsx("span", { children: titlePart }),
+                  hintPart && /* @__PURE__ */ jsx("span", { className: "font-normal text-[0.625rem] text-(--ui-text-tertiary)", children: hintPart })
+                ]
               }),
               /* @__PURE__ */ jsxs("div", {
                 className: "relative flex items-center",
@@ -240,7 +246,7 @@ function SecretCard({ attrs }) {
                     autoComplete: "off",
                     className: "zsec-input",
                     onChange: (ev) => setValues((prev) => ({ ...prev, [field]: ev.target.value })),
-                    placeholder: `\u8F93\u5165${field}\uFF08\u6253\u7801\u52A0\u5BC6\u4FDD\u5B58\uFF0C\u4E0D\u8FDB\u804A\u5929\u8BB0\u5F55\uFF09`,
+                    placeholder: `\u8BF7\u8F93\u5165${titlePart}`,
                     type: show ? "text" : "password",
                     value: values[field] ?? ""
                   }),
