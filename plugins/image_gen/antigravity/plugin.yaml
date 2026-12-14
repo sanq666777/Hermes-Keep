@@ -1,0 +1,5 @@
+name: antigravity
+version: 1.0.0
+description: "Google Antigravity (Nano Banana 2) image generation backed by a Google AI Pro / Antigravity subscription. Uses PKCE OAuth with the CLI's embedded public client, then calls the internal Code Assist streamGenerateContent endpoint. No API key."
+author: Zero
+kind: backend

@@ -1,0 +1,5 @@
+name: zermo-publish
+version: 1.0.0
+description: "发布中心：账号、上传、抖音/视频号/小红书直连发布。打开发布中心页面时才启动本机服务，不经过机器人。"
+author: Zermo
+kind: standalone

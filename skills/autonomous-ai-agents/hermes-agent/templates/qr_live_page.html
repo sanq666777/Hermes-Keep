@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<!--
+  Self-refreshing QR page for scan-login handoffs (WeChat iLink, and any flow
+  that publishes `qr_data.js` next to this file).
+  Reloads the shim via <script> tags: fetch()/XHR cannot read a sibling
+  file:// path, but a script tag can. Open it in the desktop preview pane and
+  tell the user to scan the screen — never paste a static expiring image.
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>扫码登录</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { margin:0; min-height:100vh; display:flex; flex-direction:column;
+         align-items:center; justify-content:center; gap:12px; padding:24px;
+         font-family: system-ui,"Microsoft YaHei",sans-serif;
+         background:#f6f6f5; color:#18181b; }
+  .card { background:#fff; padding:16px; border-radius:18px;
+          box-shadow:0 8px 32px rgba(0,0,0,.12); line-height:0; }
+  img { width:330px; height:330px; image-rendering:pixelated; }
+  h1 { margin:0; font-size:17px; font-weight:600; }
+  .row { display:flex; align-items:center; gap:8px; font-size:13px; color:#71717a; }
+  .dot { width:8px; height:8px; border-radius:50%; background:#22c55e; }
+  .dot.warn { background:#f59e0b; }
+  .dot.bad { background:#ef4444; }
+  .hint { max-width:420px; text-align:center; font-size:13px; line-height:1.7; color:#71717a; }
+  strong { color:#18181b; font-weight:600; }
+  @media (prefers-color-scheme: dark) {
+    body { background:#0d0d0f; color:#f4f4f5; }
+    .row, .hint { color:#a1a1aa; }
+    strong { color:#f4f4f5; }
+  }
+</style>
+</head>
+<body>
+  <h1 id="title">扫一扫</h1>
+  <div class="card"><img id="qr" alt="登录二维码"></div>
+  <div class="row"><span class="dot" id="dot"></span><span id="state">正在获取二维码…</span></div>
+  <div class="hint" id="hint">这张图会<strong>自动换新</strong>，旧码作废后立刻换成新的，随时扫当前这张即可。</div>
+  <script src="qr_data.js?t=0"></script>
+  <script>
+    const img = document.getElementById('qr'), state = document.getElementById('state');
+    const dot = document.getElementById('dot'), title = document.getElementById('title'), hint = document.getElementById('hint');
+    let seq = -1;
+
+    function paint() {
+      const d = window.QRDATA;
+      if (!d || d.seq === seq) return;
+      seq = d.seq;
+      if (d.png) img.src = d.png;
+      const label = {
+        fresh: '二维码有效 · 更新于 ' + d.issued,
+        scanned: '已扫码，请在手机上点确认',
+        confirmed: '登录成功，凭据已保存',
+        error: '二维码生成失败：' + (d.err || ''),
+      }[d.status] || d.status;
+      state.textContent = label;
+      dot.className = 'dot' + (d.status === 'scanned' ? ' warn' : d.status === 'confirmed' ? '' : '');
+      if (d.status === 'confirmed') {
+        title.textContent = '✅ 已连接';
+        hint.innerHTML = '可以关掉这个页面了。';
+      }
+    }
+
+    function reload() {
+      const s = document.createElement('script');
+      s.src = 'qr_data.js?t=' + Date.now();
+      s.onload = paint;
+      s.onerror = () => { dot.className = 'dot bad'; state.textContent = '读取二维码失败，重试中…'; };
+      document.body.appendChild(s);
+      setTimeout(() => s.remove(), 3000);
+    }
+
+    paint();
+    reload();
+    setInterval(reload, 1500);
+  </script>
+</body>
+</html>

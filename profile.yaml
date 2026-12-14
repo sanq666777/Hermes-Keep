@@ -1,0 +1,9 @@
+display_name: Hermes
+ui_meta:
+  hermes-bots:
+    pinned: true
+    color: '#00f2f2'
+    custom: true
+    screenAutoOpen: true
+_ui_meta_revisions:
+  hermes-bots: 4

@@ -1,0 +1,5 @@
+name: zermo-director
+version: 1.0.0
+description: "导演台：本机 3D 预演棚。左侧导演台页面打开时才启动；漫剧导演通过 director MCP 驱动它。"
+author: Zermo
+kind: standalone

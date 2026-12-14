@@ -1,0 +1,6 @@
+display_name: 漫剧导演
+description: 负责漫剧全流程的戏核定调、剧情删减/放大裁决、非套路镜头语言设计与成稿终审；不亲自写剧本正文，不亲自编译V8提示词，不篡改原文事实与台词。
+description_auto: false
+ui_meta:
+  hermes-bots:
+    title: 漫剧导演

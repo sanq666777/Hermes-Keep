@@ -1,0 +1,9 @@
+{
+  "name": "zermo-publish",
+  "label": "发布中心服务",
+  "description": "发布中心的本机服务启动入口。",
+  "icon": "Send",
+  "version": "1.0.0",
+  "tab": { "path": "/__zermo-publish-none", "hidden": true },
+  "api": "plugin_api.py"
+}

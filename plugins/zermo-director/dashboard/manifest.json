@@ -1,0 +1,9 @@
+{
+  "name": "zermo-director",
+  "label": "导演台服务",
+  "description": "导演台本机预演棚的启动入口。",
+  "icon": "Video",
+  "version": "1.0.0",
+  "tab": { "path": "/__zermo-director-none", "hidden": true },
+  "api": "plugin_api.py"
+}
