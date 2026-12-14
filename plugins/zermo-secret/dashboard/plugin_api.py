@@ -1,4 +1,4 @@
-"""Backend routes for the masked secret card: /api/plugins/zermo-secret/{status,submit,cancel}."""
+"""Backend routes for the masked secret card: /api/plugins/zermo-secret/{status,submit,cancel,delete}."""
 
 from __future__ import annotations
 
@@ -20,6 +20,8 @@ router = APIRouter()
 
 class SubmitPayload(BaseModel):
     id: str
+    name: str = ""
+    label: str = ""
     values: dict[str, Any]
 
 
@@ -27,16 +29,26 @@ class CancelPayload(BaseModel):
     id: str
 
 
+class DeletePayload(BaseModel):
+    id: str = ""
+    name: str = ""
+
+
 @router.get("/status")
-def secret_status(id: str):
-    return _vault_mod.get_vault().status(id)
+def secret_status(id: str, name: str = ""):
+    return _vault_mod.get_vault().card_status(id, name=name)
 
 
 @router.post("/submit")
 def secret_submit(payload: SubmitPayload):
-    return _vault_mod.get_vault().submit(payload.id, payload.values)
+    return _vault_mod.get_vault().submit_card(payload.id, payload.values, name=payload.name, label=payload.label)
 
 
 @router.post("/cancel")
 def secret_cancel(payload: CancelPayload):
-    return _vault_mod.get_vault().cancel(payload.id)
+    return _vault_mod.get_vault().cancel_card(payload.id)
+
+
+@router.post("/delete")
+def secret_delete(payload: DeletePayload):
+    return _vault_mod.get_vault().delete_secret(payload.name or payload.id)

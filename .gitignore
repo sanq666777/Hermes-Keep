@@ -16,5 +16,7 @@ auth.json
 memories/
 sessions/
 distribution/
+vault/
+*.dpapi
 cache/
 logs/

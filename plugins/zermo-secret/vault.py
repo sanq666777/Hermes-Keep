@@ -1,13 +1,21 @@
-"""In-memory-only ephemeral secret vault + trace scrubber for zermo-secret.
+"""Persistent DPAPI-encrypted local secret vault + chat trace scrubber for zermo-secret.
 
-Secrets live ONLY in process RAM (never written to disk, never injected into chat history or MEMORY.md).
-After the task finishes, ``wipe()`` zeroes out RAM entries and scrubs any accidental plaintext traces
-from ``state.db`` and ``memories/``.
+- Secrets submitted via the inline masked Password Card are encrypted with Windows DPAPI
+  (CryptProtectData, bound to the current Windows user) and stored in ``<HERMES_HOME>/vault/secrets.dpapi``
+  so Hermes can reuse them repeatedly across sessions and restarts without asking again.
+- Secrets NEVER enter chat history (state.db), MEMORY.md, or D:\\Hermes-keep.
+- If the owner ever pastes a password/key directly into chat, ``scrub_traces()`` erases all plaintext
+  occurrences from state.db and memories/, and ``redact_text()`` blocks accidental plaintext echoes in replies.
 """
 
 from __future__ import annotations
 
+import base64
+import ctypes
+import ctypes.wintypes as wt
+import json
 import os
+import re
 import secrets
 import sqlite3
 import sys
@@ -16,137 +24,295 @@ import time
 from pathlib import Path
 from typing import Any, Optional
 
-_TTL_SECONDS = 15 * 60  # 15 minutes auto-expiry
-_MASK = "[已销毁的敏感信息]"
+_MASK = "[已脱敏的敏感信息]"
 _OUTPUT_MASK = "••••••••（已脱敏）"
+
+
+class _DATA_BLOB(ctypes.Structure):
+    _fields_ = [("cbData", wt.DWORD), ("pbData", ctypes.POINTER(ctypes.c_byte))]
+
+
+def _dpapi_encrypt(raw: bytes) -> bytes:
+    if os.name != "nt":
+        return base64.b64encode(raw)
+    crypt32 = ctypes.windll.crypt32
+    kernel32 = ctypes.windll.kernel32
+    buf = ctypes.create_string_buffer(raw, len(raw))
+    in_blob = _DATA_BLOB(len(raw), ctypes.cast(buf, ctypes.POINTER(ctypes.c_byte)))
+    out_blob = _DATA_BLOB()
+    if not crypt32.CryptProtectData(ctypes.byref(in_blob), "zermo-secret", None, None, None, 0, ctypes.byref(out_blob)):
+        raise OSError("CryptProtectData failed")
+    try:
+        return ctypes.string_at(out_blob.pbData, out_blob.cbData)
+    finally:
+        kernel32.LocalFree(out_blob.pbData)
+
+
+def _dpapi_decrypt(enc: bytes) -> bytes:
+    if os.name != "nt":
+        return base64.b64decode(enc)
+    crypt32 = ctypes.windll.crypt32
+    kernel32 = ctypes.windll.kernel32
+    buf = ctypes.create_string_buffer(enc, len(enc))
+    in_blob = _DATA_BLOB(len(enc), ctypes.cast(buf, ctypes.POINTER(ctypes.c_byte)))
+    out_blob = _DATA_BLOB()
+    if not crypt32.CryptUnprotectData(ctypes.byref(in_blob), None, None, None, None, 0, ctypes.byref(out_blob)):
+        raise OSError("CryptUnprotectData failed")
+    try:
+        return ctypes.string_at(out_blob.pbData, out_blob.cbData)
+    finally:
+        kernel32.LocalFree(out_blob.pbData)
+
+
+def _resolve_home(hermes_home: Optional[Path] = None) -> Path:
+    if hermes_home is not None:
+        return Path(hermes_home)
+    try:
+        from hermes_constants import get_default_hermes_root
+        return Path(get_default_hermes_root())
+    except Exception:
+        return Path(os.environ.get("HERMES_HOME") or Path.home() / "AppData" / "Local" / "hermes")
+
+
+def _slug(name: str, fallback: str = "") -> str:
+    s = re.sub(r"\s+", "_", (name or "").strip()).lower()
+    s = re.sub(r"[^\w\u4e00-\u9fff.-]+", "", s)
+    return s[:48] or fallback or ("cred_" + secrets.token_hex(3))
 
 
 class _SecretVault:
     def __init__(self) -> None:
         self._lock = threading.Lock()
-        # secret_id -> dict(id, label, fields, purpose, status, values, created_at, expires_at, wiped_at)
-        self._items: dict[str, dict[str, Any]] = {}
-        # Recently active secret values kept briefly only as hashes/needles? No: we keep exact values ONLY
-        # while status == "submitted" so transform_llm_output can redact accidental echoes, then delete on wipe().
+        # card_id -> {id, name, label, fields, purpose, status}
+        self._cards: dict[str, dict[str, Any]] = {}
+        # cached decrypted store: name -> {name, label, fields, values, updated_at}
+        self._store: Optional[dict[str, dict[str, Any]]] = None
+        self._store_path: Optional[Path] = None
 
-    def _prune_locked(self) -> None:
-        now = time.time()
-        for item in self._items.values():
-            if item["status"] in ("pending", "submitted") and now > item["expires_at"]:
-                item["values"] = {}
-                item["status"] = "expired"
-                item["wiped_at"] = now
+    def _vault_file(self, hermes_home: Optional[Path] = None) -> Path:
+        home = _resolve_home(hermes_home)
+        vdir = home / "vault"
+        vdir.mkdir(parents=True, exist_ok=True)
+        return vdir / "secrets.dpapi"
 
-    def create(self, label: str, fields: list[str], purpose: str = "") -> dict[str, Any]:
-        sid = "sec_" + secrets.token_hex(4)
-        clean_fields = [f.strip() for f in (fields or []) if str(f).strip()] or ["账号", "密码"]
-        clean_label = (label or "私密信息输入").strip()[:60]
-        clean_purpose = (purpose or "完成本次操作后将自动销毁").strip()[:140]
-        now = time.time()
+    def _load_locked(self, hermes_home: Optional[Path] = None) -> dict[str, dict[str, Any]]:
+        path = self._vault_file(hermes_home)
+        if self._store is not None and self._store_path == path:
+            return self._store
+        self._store_path = path
+        if not path.is_file():
+            self._store = {}
+            return self._store
+        try:
+            raw = _dpapi_decrypt(path.read_bytes())
+            data = json.loads(raw.decode("utf-8"))
+            self._store = data if isinstance(data, dict) else {}
+        except Exception:
+            self._store = {}
+        return self._store
+
+    def _save_locked(self, hermes_home: Optional[Path] = None) -> None:
+        path = self._vault_file(hermes_home)
+        data = self._store if self._store is not None else {}
+        enc = _dpapi_encrypt(json.dumps(data, ensure_ascii=False).encode("utf-8"))
+        tmp = path.with_suffix(".tmp")
+        tmp.write_bytes(enc)
+        tmp.replace(path)
+
+    # ------------------------------------------------------------------ cards
+    def create_card(
+        self,
+        label: str,
+        fields: list[str],
+        purpose: str = "",
+        name: str = "",
+        hermes_home: Optional[Path] = None,
+    ) -> dict[str, Any]:
+        clean_label = (label or "私密信息").strip()[:60]
+        key = _slug(name or clean_label)
+        clean_fields = [str(f).strip() for f in (fields or []) if str(f).strip()] or ["账号", "密码"]
+        clean_purpose = (purpose or "本机 DPAPI 加密保存，以后可反复复用，明文不进聊天记录").strip()[:140]
+        cid = "sec_" + secrets.token_hex(4)
+
         with self._lock:
-            self._prune_locked()
-            self._items[sid] = {
-                "id": sid,
+            store = self._load_locked(hermes_home)
+            already_saved = key in store
+            self._cards[cid] = {
+                "id": cid,
+                "name": key,
                 "label": clean_label,
                 "fields": clean_fields,
                 "purpose": clean_purpose,
                 "status": "pending",
-                "values": {},
-                "created_at": now,
-                "expires_at": now + _TTL_SECONDS,
-                "wiped_at": None,
             }
-        # Build safe directive attribute string (strip quotes/braces)
+
         def _esc(s: str) -> str:
             return s.replace('"', "'").replace("{", "(").replace("}", ")").replace("\n", " ").strip()
 
         directive = (
-            f'::secret-card{{id="{sid}" label="{_esc(clean_label)}" '
+            f'::secret-card{{id="{cid}" name="{_esc(key)}" label="{_esc(clean_label)}" '
             f'fields="{_esc(",".join(clean_fields))}" purpose="{_esc(clean_purpose)}"}}'
         )
         return {
             "ok": True,
-            "secret_id": sid,
-            "status": "pending",
+            "card_id": cid,
+            "name": key,
+            "already_saved": already_saved,
             "fields": clean_fields,
             "directive": directive,
             "instruction": (
-                "请直接把上面 directive 字段里的 ::secret-card{...} 原样输出到你的回复中（不要放进代码块），"
-                "前端会立刻在聊天框渲染打码密码卡。等主人提交后，再调用 secret_card_read 读取，"
-                "任务完成后务必立即调用 secret_card_wipe 彻底销毁内存和痕迹。"
+                "请把 directive 里的 ::secret-card{...} 原样输出到你的回复中（不要放进代码块），"
+                "聊天框会弹出打码密码卡。主人填完点「加密保存」后，内容会持久化加密存入本机保险箱，"
+                "你之后随时可用 secret_vault_get(name=...) 反复调用，无需让主人重复输入。"
             ),
         }
 
-    def status(self, secret_id: str) -> dict[str, Any]:
+    def card_status(self, card_id: str, name: str = "", hermes_home: Optional[Path] = None) -> dict[str, Any]:
         with self._lock:
-            self._prune_locked()
-            item = self._items.get(secret_id)
-            if not item:
-                return {"ok": True, "id": secret_id, "status": "wiped", "fields": []}
+            store = self._load_locked(hermes_home)
+            card = self._cards.get(card_id)
+            key = (card["name"] if card else "") or _slug(name) if (card or name) else ""
+            if card:
+                return {
+                    "ok": True,
+                    "id": card["id"],
+                    "name": card["name"],
+                    "label": card["label"],
+                    "fields": list(card["fields"]),
+                    "purpose": card["purpose"],
+                    "status": card["status"],
+                    "in_vault": card["name"] in store,
+                }
+            if key and key in store:
+                entry = store[key]
+                return {
+                    "ok": True,
+                    "id": card_id,
+                    "name": key,
+                    "label": entry.get("label", key),
+                    "fields": list(entry.get("fields", [])),
+                    "status": "saved",
+                    "in_vault": True,
+                }
+            return {"ok": True, "id": card_id, "name": key, "status": "pending", "in_vault": False}
+
+    def submit_card(
+        self,
+        card_id: str,
+        values: dict[str, Any],
+        name: str = "",
+        label: str = "",
+        hermes_home: Optional[Path] = None,
+    ) -> dict[str, Any]:
+        cleaned = {str(k).strip(): str(v) for k, v in (values or {}).items() if str(v).strip() != ""}
+        if not cleaned:
+            return {"ok": False, "error": "请至少填写一项内容。"}
+        with self._lock:
+            store = self._load_locked(hermes_home)
+            card = self._cards.get(card_id)
+            key = (card["name"] if card else "") or _slug(name or label or card_id)
+            final_label = (card["label"] if card else "") or label or key
+            existing = store.get(key, {})
+            merged_values = dict(existing.get("values") or {})
+            merged_values.update(cleaned)
+            store[key] = {
+                "name": key,
+                "label": final_label,
+                "fields": list(merged_values.keys()),
+                "values": merged_values,
+                "updated_at": time.time(),
+            }
+            self._save_locked(hermes_home)
+            if card:
+                card["status"] = "saved"
+            return {"ok": True, "id": card_id, "name": key, "status": "saved", "count": len(merged_values)}
+
+    def cancel_card(self, card_id: str) -> dict[str, Any]:
+        with self._lock:
+            card = self._cards.get(card_id)
+            if card:
+                card["status"] = "cancelled"
+            return {"ok": True, "id": card_id, "status": "cancelled"}
+
+    # ------------------------------------------------------------------ vault CRUD (reusable)
+    def list_secrets(self, hermes_home: Optional[Path] = None) -> dict[str, Any]:
+        with self._lock:
+            store = self._load_locked(hermes_home)
+            items = [
+                {
+                    "name": k,
+                    "label": v.get("label", k),
+                    "fields": list(v.get("fields") or []),
+                    "updated_at": v.get("updated_at"),
+                }
+                for k, v in store.items()
+            ]
+            return {"ok": True, "count": len(items), "items": items}
+
+    def get_secret(self, name_or_id: str, hermes_home: Optional[Path] = None) -> dict[str, Any]:
+        target = (name_or_id or "").strip()
+        with self._lock:
+            store = self._load_locked(hermes_home)
+            card = self._cards.get(target)
+            key = card["name"] if card else _slug(target)
+            entry = store.get(key) or store.get(target)
+            if not entry:
+                if card and card["status"] == "pending":
+                    return {"ok": False, "status": "pending", "error": "主人尚未在密码卡里点击「加密保存」。"}
+                return {"ok": False, "status": "not_found", "error": f"保险箱里未找到「{target}」，请先调 secret_card_create 弹出密码卡让主人填写。"}
             return {
                 "ok": True,
-                "id": item["id"],
-                "label": item["label"],
-                "fields": list(item["fields"]),
-                "purpose": item["purpose"],
-                "status": item["status"],
-                "submitted_keys": list(item["values"].keys()) if item["status"] == "submitted" else [],
+                "name": entry["name"],
+                "label": entry.get("label", entry["name"]),
+                "values": dict(entry.get("values") or {}),
+                "reminder": "此凭据已加密保存可反复复用；严禁在回复、日志或记忆中输出明文。",
             }
 
-    def submit(self, secret_id: str, values: dict[str, Any]) -> dict[str, Any]:
+    def save_direct(self, name: str, values: dict[str, Any], label: str = "", hermes_home: Optional[Path] = None) -> dict[str, Any]:
+        cleaned = {str(k).strip(): str(v) for k, v in (values or {}).items() if str(v).strip() != ""}
+        if not cleaned:
+            return {"ok": False, "error": "values 不能为空"}
+        key = _slug(name or label)
         with self._lock:
-            self._prune_locked()
-            item = self._items.get(secret_id)
-            if not item:
-                return {"ok": False, "error": "密码卡已过期或不存在，请让 Hermes 重新弹出。"}
-            if item["status"] in ("wiped", "expired", "cancelled"):
-                return {"ok": False, "error": f"密码卡已失效（{item['status']}），请重新生成。"}
-            cleaned = {str(k).strip(): str(v) for k, v in (values or {}).items() if str(v).strip() != ""}
-            if not cleaned:
-                return {"ok": False, "error": "请至少填写一项内容。"}
-            item["values"] = cleaned
-            item["status"] = "submitted"
-            item["expires_at"] = time.time() + _TTL_SECONDS
-            return {"ok": True, "id": secret_id, "status": "submitted", "count": len(cleaned)}
-
-    def cancel(self, secret_id: str) -> dict[str, Any]:
-        with self._lock:
-            item = self._items.get(secret_id)
-            if item:
-                item["values"] = {}
-                item["status"] = "cancelled"
-                item["wiped_at"] = time.time()
-            return {"ok": True, "id": secret_id, "status": "cancelled"}
-
-    def read(self, secret_id: str) -> dict[str, Any]:
-        with self._lock:
-            self._prune_locked()
-            item = self._items.get(secret_id)
-            if not item:
-                return {"ok": False, "status": "not_found", "error": "未找到该密码卡或已销毁。"}
-            if item["status"] == "pending":
-                return {"ok": False, "status": "pending", "error": "主人尚未在密码卡里点击提交，请提示主人在上方卡片输入并点「安全提交」。"}
-            if item["status"] != "submitted":
-                return {"ok": False, "status": item["status"], "error": f"密码卡状态为 {item['status']}，不可读取。"}
-            return {
-                "ok": True,
-                "secret_id": secret_id,
-                "status": "submitted",
-                "values": dict(item["values"]),
-                "reminder": "严禁在回复、日志或记忆中复述上述明文；完成操作后必须立刻调用 secret_card_wipe 销毁。",
+            store = self._load_locked(hermes_home)
+            existing = store.get(key, {})
+            merged = dict(existing.get("values") or {})
+            merged.update(cleaned)
+            store[key] = {
+                "name": key,
+                "label": label or existing.get("label") or key,
+                "fields": list(merged.keys()),
+                "values": merged,
+                "updated_at": time.time(),
             }
+            self._save_locked(hermes_home)
+            return {"ok": True, "name": key, "fields": list(merged.keys())}
 
-    def redact_text(self, text: str) -> str:
-        """Mask any currently active secret value that might accidentally appear in LLM output."""
+    def delete_secret(self, name_or_id: str, hermes_home: Optional[Path] = None) -> dict[str, Any]:
+        target = (name_or_id or "").strip()
+        with self._lock:
+            store = self._load_locked(hermes_home)
+            card = self._cards.get(target)
+            key = card["name"] if card else _slug(target)
+            removed = store.pop(key, None) or store.pop(target, None)
+            if removed is not None:
+                self._save_locked(hermes_home)
+            if card:
+                card["status"] = "deleted"
+            return {"ok": True, "deleted": removed is not None, "name": key}
+
+    # ------------------------------------------------------------------ anti-leak & trace scrub
+    def redact_text(self, text: str, hermes_home: Optional[Path] = None) -> str:
+        """Mask any saved secret value (len >= 6) that might accidentally appear in Hermes's reply."""
         if not text:
             return text
         with self._lock:
-            self._prune_locked()
+            store = self._load_locked(hermes_home)
             needles = [
-                v for item in self._items.values()
-                if item["status"] == "submitted"
-                for v in item["values"].values()
-                if isinstance(v, str) and len(v) >= 4
+                v
+                for entry in store.values()
+                for k, v in (entry.get("values") or {}).items()
+                if isinstance(v, str) and len(v) >= 6 and re.search(r"密码|密钥|口令|pass|pwd|key|token|secret|cookie|auth", k, re.I)
             ]
         out = text
         for secret in sorted(set(needles), key=len, reverse=True):
@@ -154,51 +320,34 @@ class _SecretVault:
                 out = out.replace(secret, _OUTPUT_MASK)
         return out
 
-    def wipe(
+    def scrub_traces(
         self,
-        secret_id: str = "",
         raw_secrets: Optional[list[str]] = None,
+        save_as: str = "",
+        save_label: str = "",
+        save_values: Optional[dict[str, Any]] = None,
         hermes_home: Optional[Path] = None,
-        scrub_session: bool = True,
     ) -> dict[str, Any]:
+        """Scrub plaintext secrets pasted directly into chat from state.db and memories/,
+        optionally saving them into the encrypted DPAPI vault first so they can be reused."""
+        saved_info = None
+        if save_as and save_values:
+            saved_info = self.save_direct(save_as, save_values, label=save_label, hermes_home=hermes_home)
+
         needles: list[str] = []
-        with self._lock:
-            self._prune_locked()
-            if secret_id and secret_id in self._items:
-                item = self._items[secret_id]
-                needles.extend(v for v in item["values"].values() if isinstance(v, str) and len(v) >= 4)
-                item["values"] = {}
-                item["status"] = "wiped"
-                item["wiped_at"] = time.time()
-            elif not secret_id:
-                for item in self._items.values():
-                    if item["values"]:
-                        needles.extend(v for v in item["values"].values() if isinstance(v, str) and len(v) >= 4)
-                        item["values"] = {}
-                        item["status"] = "wiped"
-                        item["wiped_at"] = time.time()
         if raw_secrets:
             needles.extend(str(s) for s in raw_secrets if isinstance(s, str) and len(str(s)) >= 4)
+        if save_values:
+            needles.extend(str(v) for v in save_values.values() if isinstance(v, str) and len(str(v)) >= 4)
         needles = sorted(set(needles), key=len, reverse=True)
 
-        scrubbed_db = 0
-        scrubbed_files = 0
-        if scrub_session and needles:
-            home = hermes_home
-            if home is None:
-                try:
-                    from hermes_constants import get_default_hermes_root
-                    home = Path(get_default_hermes_root())
-                except Exception:
-                    home = Path(os.environ.get("HERMES_HOME", ""))
-            if home and home.is_dir():
-                scrubbed_db = _scrub_sqlite(home / "state.db", needles)
-                scrubbed_files = _scrub_memory_files(home / "memories", needles)
-
+        home = _resolve_home(hermes_home)
+        scrubbed_db = _scrub_sqlite(home / "state.db", needles) if needles else 0
+        scrubbed_files = _scrub_memory_files(home / "memories", needles) if needles else 0
         return {
             "ok": True,
-            "secret_id": secret_id or "all",
-            "status": "wiped",
+            "saved_to_vault": bool(saved_info and saved_info.get("ok")),
+            "vault_name": saved_info.get("name") if saved_info else None,
             "scrubbed_db_rows": scrubbed_db,
             "scrubbed_memory_files": scrubbed_files,
         }
@@ -249,7 +398,7 @@ def _scrub_memory_files(mem_dir: Path, needles: list[str]) -> int:
 
 
 def get_vault() -> _SecretVault:
-    key = "_zermo_secret_vault_singleton"
+    key = "_zermo_secret_vault_singleton_v2"
     inst = getattr(sys, key, None)
     if inst is None:
         inst = _SecretVault()

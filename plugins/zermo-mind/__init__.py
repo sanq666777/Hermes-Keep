@@ -477,8 +477,10 @@ class ZermoMindProvider(MemoryProvider):
             _SOUL_SCHEMA,
             shared.NOTE_SCHEMA,
             _SECRET_CREATE_SCHEMA,
-            _SECRET_READ_SCHEMA,
-            _SECRET_WIPE_SCHEMA,
+            _SECRET_LIST_SCHEMA,
+            _SECRET_GET_SCHEMA,
+            _SECRET_DELETE_SCHEMA,
+            _SECRET_SCRUB_SCHEMA,
         ]
 
     def handle_tool_call(self, tool_name: str, args: dict[str, Any], **kwargs: Any) -> str:
@@ -512,24 +514,33 @@ class ZermoMindProvider(MemoryProvider):
                     fields = [str(s).strip() for s in raw_fields if str(s).strip()]
                 else:
                     fields = ["账号", "密码"]
-                result = vault.create(
-                    label=str(args.get("label") or "私密信息输入"),
+                result = vault.create_card(
+                    label=str(args.get("label") or "私密信息"),
                     fields=fields,
                     purpose=str(args.get("purpose") or ""),
+                    name=str(args.get("name") or ""),
+                    hermes_home=self._home,
                 )
-            elif tool_name == "secret_card_read":
+            elif tool_name == "secret_vault_list":
                 vault = _load_secret_vault(self._home)
-                result = vault.read(str(args.get("secret_id") or "").strip())
-            elif tool_name == "secret_card_wipe":
+                result = vault.list_secrets(hermes_home=self._home)
+            elif tool_name == "secret_vault_get":
+                vault = _load_secret_vault(self._home)
+                result = vault.get_secret(str(args.get("name") or args.get("secret_id") or "").strip(), hermes_home=self._home)
+            elif tool_name == "secret_vault_delete":
+                vault = _load_secret_vault(self._home)
+                result = vault.delete_secret(str(args.get("name") or "").strip(), hermes_home=self._home)
+            elif tool_name == "secret_trace_scrub":
                 vault = _load_secret_vault(self._home)
                 raw_list = args.get("raw_secrets")
                 if isinstance(raw_list, str):
                     raw_list = [raw_list]
-                result = vault.wipe(
-                    secret_id=str(args.get("secret_id") or "").strip(),
+                result = vault.scrub_traces(
                     raw_secrets=raw_list if isinstance(raw_list, list) else None,
+                    save_as=str(args.get("save_as") or ""),
+                    save_label=str(args.get("save_label") or ""),
+                    save_values=args.get("save_values") if isinstance(args.get("save_values"), dict) else None,
                     hermes_home=self._home,
-                    scrub_session=bool(args.get("scrub_session", True)),
                 )
             else:
                 result = {"success": False, "error": f"unknown tool {tool_name}"}
@@ -573,56 +584,77 @@ _SOUL_SCHEMA = {
 _SECRET_CREATE_SCHEMA = {
     "name": "secret_card_create",
     "description": (
-        "Pop up a masked inline password card directly in the chat UI (like Muse) whenever you need the owner's "
-        "account, password, API key, token, or verification code. NEVER ask the owner to paste plaintext secrets "
-        "into chat and NEVER ask them to edit a file as a password card. Output the returned `directive` string "
-        "(::secret-card{...}) verbatim in your reply (outside code blocks) so the masked card renders inline."),
+        "Pop up a masked inline password card directly in the chat UI (like Muse) to collect an account, "
+        "password, API key, or token. Values submitted in the card are encrypted locally (Windows DPAPI) and "
+        "PERSISTED in the local vault so you can reuse them repeatedly via secret_vault_get without asking again. "
+        "Output the returned `directive` (::secret-card{...}) verbatim in your reply (outside code blocks)."),
     "parameters": {
         "type": "object",
         "properties": {
-            "label": {"type": "string", "description": "Short title for the card, e.g. '阿里云登录信息' or 'GitHub Token'"},
+            "name": {"type": "string", "description": "Stable vault key name for reuse, e.g. 'aliyun', 'github', 'libtv'"},
+            "label": {"type": "string", "description": "Short display title for the card, e.g. '阿里云登录信息'"},
             "fields": {
                 "type": "array",
                 "items": {"type": "string"},
                 "description": "Field names to collect, e.g. ['账号', '密码'] or ['API Key']"
             },
-            "purpose": {"type": "string", "description": "One-sentence explanation of why it is needed and that it will be wiped after use."}
+            "purpose": {"type": "string", "description": "One-sentence explanation of what it is used for."}
         },
         "required": ["label", "fields"]
     }
 }
 
-_SECRET_READ_SCHEMA = {
-    "name": "secret_card_read",
+_SECRET_LIST_SCHEMA = {
+    "name": "secret_vault_list",
+    "description": "List the names and field keys of credentials already saved in the encrypted local vault (never returns plaintext values). Call this BEFORE popping a new password card so you can reuse saved credentials.",
+    "parameters": {"type": "object", "properties": {}}
+}
+
+_SECRET_GET_SCHEMA = {
+    "name": "secret_vault_get",
     "description": (
-        "Read the masked secret values submitted by the owner in a previously created secret card (stored in RAM only). "
-        "Never echo the returned values in your reply, logs, or memory."),
+        "Retrieve a saved credential from the encrypted local vault by name (or card_id) so you can use it "
+        "repeatedly across tasks. NEVER echo the returned password/key in replies, logs, or memory."),
     "parameters": {
         "type": "object",
         "properties": {
-            "secret_id": {"type": "string", "description": "The secret_id returned by secret_card_create."}
+            "name": {"type": "string", "description": "Saved credential name (e.g. 'aliyun') or card_id."}
         },
-        "required": ["secret_id"]
+        "required": ["name"]
     }
 }
 
-_SECRET_WIPE_SCHEMA = {
-    "name": "secret_card_wipe",
-    "description": (
-        "Immediately wipe a secret from RAM and scrub any accidental plaintext traces from state.db and memories/. "
-        "MUST be called right after finishing any task that used a password, token, or API key (including when the "
-        "owner pasted a secret directly in chat — pass it in raw_secrets to erase all traces)."),
+_SECRET_DELETE_SCHEMA = {
+    "name": "secret_vault_delete",
+    "description": "Delete a saved credential from the encrypted local vault ONLY when the owner explicitly asks to remove/forget it.",
     "parameters": {
         "type": "object",
         "properties": {
-            "secret_id": {"type": "string", "description": "Optional secret_id to wipe (omit to wipe all active cards)."},
+            "name": {"type": "string", "description": "Saved credential name to delete."}
+        },
+        "required": ["name"]
+    }
+}
+
+_SECRET_SCRUB_SCHEMA = {
+    "name": "secret_trace_scrub",
+    "description": (
+        "Erase plaintext passwords/keys from chat history (state.db) and memories/ when the owner pasted a secret "
+        "directly into the chat box. Optionally pass save_as + save_values to store it in the encrypted local vault "
+        "first so it can still be reused later while leaving zero plaintext trace in chat."),
+    "parameters": {
+        "type": "object",
+        "properties": {
             "raw_secrets": {
                 "type": "array",
                 "items": {"type": "string"},
-                "description": "Optional plaintext strings (e.g. if the owner pasted a password directly in chat) to scrub from state.db and memories/."
+                "description": "Plaintext password/key strings pasted in chat to erase from state.db and memories/."
             },
-            "scrub_session": {"type": "boolean", "description": "Default true: scrub traces from state.db and memories/."}
-        }
+            "save_as": {"type": "string", "description": "Optional vault name to save into encrypted vault before scrubbing."},
+            "save_label": {"type": "string", "description": "Optional display label if saving to vault."},
+            "save_values": {"type": "object", "description": "Optional key/value dict to save into encrypted vault before scrubbing."}
+        },
+        "required": ["raw_secrets"]
     }
 }
 
@@ -631,7 +663,7 @@ def _load_secret_vault(hermes_home: Optional[Path] = None):
     import importlib.util
     import sys as _sys
 
-    inst = getattr(_sys, "_zermo_secret_vault_singleton", None)
+    inst = getattr(_sys, "_zermo_secret_vault_singleton_v2", None)
     if inst is not None:
         return inst
     base = hermes_home
@@ -702,7 +734,7 @@ def _on_transform_llm_output(**kwargs: Any) -> Any:
     changed = False
     try:
         import sys as _sys
-        vault = getattr(_sys, "_zermo_secret_vault_singleton", None)
+        vault = getattr(_sys, "_zermo_secret_vault_singleton_v2", None)
         if vault is not None:
             redacted = vault.redact_text(text)
             if redacted != text:
