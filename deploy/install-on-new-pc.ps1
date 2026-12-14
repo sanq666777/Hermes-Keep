@@ -80,10 +80,10 @@ function Copy-KeepDir($rel) {
   Write-Host "  [还原目录] $rel"
 }
 
-foreach ($f in @("SOUL.md", "DEEP.md", "WRITING.md", "profile.yaml", "ui-preferences.json")) {
+foreach ($f in @("SOUL.md", "DEEP.md", "WRITING.md", "profile.yaml", "ui-preferences.json", "cron\jobs.json")) {
   Copy-KeepFile $f
 }
-foreach ($d in @("assets", "plugins", "desktop-plugins", "skills")) {
+foreach ($d in @("assets", "plugins", "desktop-plugins", "scripts", "skills")) {
   Copy-KeepDir $d
 }
 

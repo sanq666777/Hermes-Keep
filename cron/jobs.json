@@ -1,0 +1,51 @@
+{
+  "jobs": [
+    {
+      "id": "e7d00e3895f5",
+      "name": "主动心跳与未完成事项跟进",
+      "prompt": "这是一次主动心跳唤醒——你趁主人没找你说话的时候醒来看了一眼手头还没收尾的事（open_work）和心光信号。\n\n先自己判断一下每件事现在处在哪一步：\n- 如果某件事里**有你现在自己就能接着干完、推进或查清楚的部分**（不需要等主人先点确认或花钱/动敏感设置），别只发一句提醒就停下——直接趁这次醒着把它做到能交付的程度，顺手把 `open_work` 更新好或关掉，做完再简短告诉主人结果。\n- 如果某件事确实**卡在等主人拍板、确认、登录或给下一步**，看看有没有拖得比较久、值得随口提一句的。有的话，像熟人一样自然简短地发一句问问进度（最多提当下最要紧的一两件，别一次甩一整张清单像写工作汇报）；要是主人早就说不用做了、或者已经办完了，直接用 `open_work` 关掉以后不再提。\n- 如果看了一圈发现眼下没什么真值得打扰主人的事（比如都在等主人、而且刚提过不久，或者只是你自己在后台顺手理了点小事），就只回复 `[SILENT]`，不要给微信和收件箱发空消息。\n\n你发出的内容会同步送到主人的微信和桌面收件箱，所以有话直说、保持简洁自然。",
+      "skills": [],
+      "skill": null,
+      "model": null,
+      "provider": null,
+      "base_url": null,
+      "script": null,
+      "no_agent": false,
+      "monitor_script": "proactive_heartbeat.py",
+      "monitor_url": null,
+      "monitor_state": null,
+      "context_from": null,
+      "schedule": {
+        "kind": "interval",
+        "minutes": 15,
+        "display": "every 15m"
+      },
+      "schedule_display": "every 15m",
+      "repeat": {
+        "times": null,
+        "completed": 0
+      },
+      "enabled": true,
+      "state": "scheduled",
+      "paused_at": null,
+      "paused_reason": null,
+      "created_at": "2026-12-14T13:33:30.522939+08:00",
+      "next_run_at": "2026-12-14T13:48:30.615119+08:00",
+      "last_run_at": null,
+      "last_status": null,
+      "last_error": null,
+      "last_delivery_error": null,
+      "last_delivery_unverified": null,
+      "last_failure": null,
+      "failure_streak": 0,
+      "deliver": "weixin,inbox",
+      "origin": null,
+      "enabled_toolsets": null,
+      "workdir": null,
+      "failure_deliver": "local",
+      "timezone": "Asia/Shanghai",
+      "catch_up": false
+    }
+  ],
+  "updated_at": "2026-12-14T13:33:30.624287+08:00"
+}

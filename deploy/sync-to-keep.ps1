@@ -51,8 +51,10 @@ foreach ($p in @("image_gen", "zermo-director", "zermo-mind", "zermo-publish", "
   Sync-Dir "plugins\$p"
 }
 
-# 4. 前端补丁插件
+# 4. 前端补丁插件与主动心跳脚本/例行任务定义
 Sync-Dir "desktop-plugins"
+Sync-Dir "scripts"
+Sync-File "cron\jobs.json"
 
 # 5. 自定义技能（排除旧剪映/桌面自动化技能与临时回滚目录）
 $skillsSrc = Join-Path $HermesHome "skills"
