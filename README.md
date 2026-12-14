@@ -14,7 +14,7 @@
 1. **安装官方 Hermes Agent**：通过官方 `.appinstaller` 安装最新版，打开一次让它初始化后关闭。
 2. **拉取本私有仓库**（例如放到 `D:\Hermes-keep`）：
    ```powershell
-   git clone <你的私有仓库地址> D:\Hermes-keep
+   git clone https://github.com/sanq666777/Hermes-Keeop.git D:\Hermes-keep
    ```
 3. **运行一键安装**：
    - 直接双击 `D:\Hermes-keep\双击-新电脑一键安装.bat`；
