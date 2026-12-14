@@ -159,3 +159,37 @@ curl -s -X DELETE \
 # Parse JSON response with python3
 curl -s ... | python3 -c "import sys,json; data=json.load(sys.stdin); print(data['field'])"
 ```
+
+## Reading a third-party public repo (no clone, no token)
+
+Public repos answer unauthenticated (60 req/hour). When scraping the GitHub page
+yields no body text, don't stall on it — the API plus raw URLs is faster and
+returns more than the rendered page does: liveness, licence, the real file
+layout, the manifest, and whether a release actually ships a binary.
+
+Fetch to files first, then read them (`read_file`, or a small Python script) —
+one request per artifact, and the JSON stays around for a second look:
+
+```bash
+R=owner/repo
+curl -s -o "$TMPDIR/repo.json"     "https://api.github.com/repos/$R"
+curl -s -o "$TMPDIR/tree.json"     "https://api.github.com/repos/$R/git/trees/main?recursive=1"
+curl -s -o "$TMPDIR/releases.json" "https://api.github.com/repos/$R/releases?per_page=3"
+curl -sL -o "$TMPDIR/README.md"    "https://raw.githubusercontent.com/$R/main/README.md"
+curl -sL -o "$TMPDIR/manifest"     "https://raw.githubusercontent.com/$R/main/go.mod"   # or package.json / pyproject.toml / Cargo.toml
+```
+
+Fields that answer "is it alive, what does it need": `stargazers_count`,
+`forks_count`, `open_issues_count`, `license`, `language`, `pushed_at`,
+`created_at`, `size` (KB), `default_branch`; then `tree[].path` + `tree[].size`
+for layout, and `assets[]` per release.
+
+- **A release tag is not a binary.** Read `assets`: an empty list means the project
+  only ships as source or a registry image, so the install path is "runtime +
+  build", not "download and run". Say so before recommending it.
+- **The README's stated minimum version is often stale.** Cross-check the manifest
+  (`go.mod`'s `go` line, `engines`, `requires-python`, `rust-version`) and report
+  the manifest's number.
+- The tree also exposes requirements the README skips: `Dockerfile`,
+  `docker-compose.yml`, `.github/workflows/*` (how it is released), `docs/` (the
+  per-feature depth the README only links to), and test files (is it actually tested).

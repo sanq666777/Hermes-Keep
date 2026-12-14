@@ -20,16 +20,16 @@
     "created_at": "2026-12-09T15:11:37.322352+00:00",
     "created_by": null,
     "first_seen_at": null,
-    "last_patched_at": "2026-12-12T13:49:51.537306+00:00",
-    "last_reused_patch_generation": 36,
-    "last_used_at": "2026-12-12T13:49:39.529135+00:00",
-    "last_viewed_at": "2026-12-12T13:49:39.525926+00:00",
-    "patch_count": 38,
-    "patch_generation": 38,
+    "last_patched_at": "2026-12-14T04:54:37.469083+00:00",
+    "last_reused_patch_generation": 38,
+    "last_used_at": "2026-12-14T04:53:22.328725+00:00",
+    "last_viewed_at": "2026-12-14T04:53:22.321533+00:00",
+    "patch_count": 39,
+    "patch_generation": 39,
     "pinned": false,
     "state": "active",
-    "use_count": 42,
-    "view_count": 42
+    "use_count": 43,
+    "view_count": 43
   },
   "codex": {
     "archived_at": null,
@@ -159,6 +159,22 @@
     "use_count": 1,
     "view_count": 1
   },
+  "github": {
+    "archived_at": null,
+    "created_at": "2026-12-14T04:53:01.344038+00:00",
+    "created_by": null,
+    "first_seen_at": null,
+    "last_patched_at": "2026-12-14T04:54:35.461083+00:00",
+    "last_reused_patch_generation": 5,
+    "last_used_at": "2026-12-14T04:54:46.267428+00:00",
+    "last_viewed_at": "2026-12-14T04:54:46.254727+00:00",
+    "patch_count": 5,
+    "patch_generation": 5,
+    "pinned": false,
+    "state": "active",
+    "use_count": 3,
+    "view_count": 3
+  },
   "google-flow-image": {
     "archived_at": null,
     "created_at": "2026-12-10T06:01:33.641979+00:00",
@@ -286,6 +302,22 @@
     "state": "active",
     "use_count": 0,
     "view_count": 0
+  },
+  "plugin-porting": {
+    "archived_at": null,
+    "created_at": "2026-12-14T04:52:57.423749+00:00",
+    "created_by": null,
+    "first_seen_at": null,
+    "last_patched_at": "2026-12-14T04:54:44.156155+00:00",
+    "last_reused_patch_generation": 2,
+    "last_used_at": "2026-12-14T04:54:39.680384+00:00",
+    "last_viewed_at": "2026-12-14T04:54:39.671471+00:00",
+    "patch_count": 3,
+    "patch_generation": 3,
+    "pinned": false,
+    "state": "active",
+    "use_count": 2,
+    "view_count": 2
   },
   "post-production-advisor": {
     "archived_at": null,
