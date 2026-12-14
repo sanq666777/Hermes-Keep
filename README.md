@@ -4,8 +4,8 @@
 
 ## 包含内容
 - `SOUL.md` / `DEEP.md` / `WRITING.md` / `profile.yaml` / `config.yaml` / `ui-preferences.json`：灵魂与基础配置
-- `plugins/`：`zermo-mind`（记忆与错题自检）、`zermo-publish`（多账号独立后台工作台）、`zermo-director`、`image_gen`
-- `desktop-plugins/`：`zermo-empty-hero`、`zermo-publish`、`zermo-director`
+- `plugins/`：`zermo-mind`（记忆与错题自检）、`zermo-secret`（聊天框打码密码卡与用后清痕）、`zermo-publish`（多账号独立后台工作台）、`zermo-director`、`image_gen`
+- `desktop-plugins/`：`zermo-empty-hero`、`zermo-secret`、`zermo-publish`、`zermo-director`
 - `skills/`：核心技能库（含建档与编排子智能体的 `bot-building`、`delegate-crew`，以及 `google-flow-image`、`post-production-advisor` 等；子智能体本身不固定，换机后按需由 `bot-building` 动态重建）
 - `deploy/` & `.bat`：一键同步与新电脑一键部署脚本
 

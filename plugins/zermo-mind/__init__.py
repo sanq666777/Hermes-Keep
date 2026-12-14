@@ -471,7 +471,15 @@ class ZermoMindProvider(MemoryProvider):
         from .zm.open_work import TOOL_SCHEMA
         from .zm import shared
 
-        return [TOOL_SCHEMA, _CARD_SCHEMA, _SOUL_SCHEMA, shared.NOTE_SCHEMA]
+        return [
+            TOOL_SCHEMA,
+            _CARD_SCHEMA,
+            _SOUL_SCHEMA,
+            shared.NOTE_SCHEMA,
+            _SECRET_CREATE_SCHEMA,
+            _SECRET_READ_SCHEMA,
+            _SECRET_WIPE_SCHEMA,
+        ]
 
     def handle_tool_call(self, tool_name: str, args: dict[str, Any], **kwargs: Any) -> str:
         try:
@@ -495,6 +503,34 @@ class ZermoMindProvider(MemoryProvider):
                 from .zm import shared
 
                 result = shared.add_note(self._home, str(args.get("text") or ""), topic=str(args.get("topic") or ""))
+            elif tool_name == "secret_card_create":
+                vault = _load_secret_vault(self._home)
+                raw_fields = args.get("fields")
+                if isinstance(raw_fields, str):
+                    fields = [s.strip() for s in re.split(r"[,，|]", raw_fields) if s.strip()]
+                elif isinstance(raw_fields, list):
+                    fields = [str(s).strip() for s in raw_fields if str(s).strip()]
+                else:
+                    fields = ["账号", "密码"]
+                result = vault.create(
+                    label=str(args.get("label") or "私密信息输入"),
+                    fields=fields,
+                    purpose=str(args.get("purpose") or ""),
+                )
+            elif tool_name == "secret_card_read":
+                vault = _load_secret_vault(self._home)
+                result = vault.read(str(args.get("secret_id") or "").strip())
+            elif tool_name == "secret_card_wipe":
+                vault = _load_secret_vault(self._home)
+                raw_list = args.get("raw_secrets")
+                if isinstance(raw_list, str):
+                    raw_list = [raw_list]
+                result = vault.wipe(
+                    secret_id=str(args.get("secret_id") or "").strip(),
+                    raw_secrets=raw_list if isinstance(raw_list, list) else None,
+                    hermes_home=self._home,
+                    scrub_session=bool(args.get("scrub_session", True)),
+                )
             else:
                 result = {"success": False, "error": f"unknown tool {tool_name}"}
         except Exception as exc:
@@ -533,6 +569,82 @@ _SOUL_SCHEMA = {
         "core rules, merges the rest into SOUL.md, and you tell the owner what changed."),
     "parameters": {"type": "object", "properties": {"content": {"type": "string"}}, "required": ["content"]},
 }
+
+_SECRET_CREATE_SCHEMA = {
+    "name": "secret_card_create",
+    "description": (
+        "Pop up a masked inline password card directly in the chat UI (like Muse) whenever you need the owner's "
+        "account, password, API key, token, or verification code. NEVER ask the owner to paste plaintext secrets "
+        "into chat and NEVER ask them to edit a file as a password card. Output the returned `directive` string "
+        "(::secret-card{...}) verbatim in your reply (outside code blocks) so the masked card renders inline."),
+    "parameters": {
+        "type": "object",
+        "properties": {
+            "label": {"type": "string", "description": "Short title for the card, e.g. '阿里云登录信息' or 'GitHub Token'"},
+            "fields": {
+                "type": "array",
+                "items": {"type": "string"},
+                "description": "Field names to collect, e.g. ['账号', '密码'] or ['API Key']"
+            },
+            "purpose": {"type": "string", "description": "One-sentence explanation of why it is needed and that it will be wiped after use."}
+        },
+        "required": ["label", "fields"]
+    }
+}
+
+_SECRET_READ_SCHEMA = {
+    "name": "secret_card_read",
+    "description": (
+        "Read the masked secret values submitted by the owner in a previously created secret card (stored in RAM only). "
+        "Never echo the returned values in your reply, logs, or memory."),
+    "parameters": {
+        "type": "object",
+        "properties": {
+            "secret_id": {"type": "string", "description": "The secret_id returned by secret_card_create."}
+        },
+        "required": ["secret_id"]
+    }
+}
+
+_SECRET_WIPE_SCHEMA = {
+    "name": "secret_card_wipe",
+    "description": (
+        "Immediately wipe a secret from RAM and scrub any accidental plaintext traces from state.db and memories/. "
+        "MUST be called right after finishing any task that used a password, token, or API key (including when the "
+        "owner pasted a secret directly in chat — pass it in raw_secrets to erase all traces)."),
+    "parameters": {
+        "type": "object",
+        "properties": {
+            "secret_id": {"type": "string", "description": "Optional secret_id to wipe (omit to wipe all active cards)."},
+            "raw_secrets": {
+                "type": "array",
+                "items": {"type": "string"},
+                "description": "Optional plaintext strings (e.g. if the owner pasted a password directly in chat) to scrub from state.db and memories/."
+            },
+            "scrub_session": {"type": "boolean", "description": "Default true: scrub traces from state.db and memories/."}
+        }
+    }
+}
+
+
+def _load_secret_vault(hermes_home: Optional[Path] = None):
+    import importlib.util
+    import sys as _sys
+
+    inst = getattr(_sys, "_zermo_secret_vault_singleton", None)
+    if inst is not None:
+        return inst
+    base = hermes_home
+    if base is None:
+        from hermes_constants import get_default_hermes_root
+        base = Path(get_default_hermes_root())
+    vault_py = Path(base) / "plugins" / "zermo-secret" / "vault.py"
+    spec = importlib.util.spec_from_file_location("zermo_secret_vault_mod", vault_py)
+    if spec is None or spec.loader is None:
+        raise RuntimeError(f"zermo-secret vault not found at {vault_py}")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod.get_vault()
 
 
 # ------------------------------------------------------------------ delivery gate hooks
@@ -584,14 +696,26 @@ def _on_pre_verify(**kwargs: Any) -> Any:
 
 
 def _on_transform_llm_output(**kwargs: Any) -> Any:
-    state = _state_for(str(kwargs.get("session_id") or ""))
-    if state is None or not state.unverified_note:
-        return None
     text = kwargs.get("response_text") or kwargs.get("output") or kwargs.get("text")
-    if not isinstance(text, str) or state.unverified_note in text:
+    if not isinstance(text, str):
         return None
-    note, state.unverified_note = state.unverified_note, ""
-    return text.rstrip() + "\n\n" + note
+    changed = False
+    try:
+        import sys as _sys
+        vault = getattr(_sys, "_zermo_secret_vault_singleton", None)
+        if vault is not None:
+            redacted = vault.redact_text(text)
+            if redacted != text:
+                text = redacted
+                changed = True
+    except Exception:
+        pass
+    state = _state_for(str(kwargs.get("session_id") or ""))
+    if state is not None and state.unverified_note and state.unverified_note not in text:
+        note, state.unverified_note = state.unverified_note, ""
+        text = text.rstrip() + "\n\n" + note
+        changed = True
+    return text if changed else None
 
 
 def _sleep_task(run: Any) -> Optional[str]:

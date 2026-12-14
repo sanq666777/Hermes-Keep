@@ -1,0 +1,5 @@
+name: zermo-secret
+version: 1.0.0
+description: "私密密码卡与用后清痕：在聊天框弹出打码密码卡，敏感信息仅存本机内存，用完自动销毁并清除聊天/记忆痕迹。"
+author: Zermo
+kind: standalone

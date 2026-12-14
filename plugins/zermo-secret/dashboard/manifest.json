@@ -1,0 +1,9 @@
+{
+  "name": "zermo-secret",
+  "label": "私密密码卡服务",
+  "description": "聊天框打码密码卡的本机内存接收与销毁接口。",
+  "icon": "Lock",
+  "version": "1.0.0",
+  "tab": { "path": "/__zermo-secret-none", "hidden": true },
+  "api": "plugin_api.py"
+}

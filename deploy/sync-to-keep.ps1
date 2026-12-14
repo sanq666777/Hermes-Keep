@@ -47,7 +47,7 @@ foreach ($f in @("SOUL.md", "DEEP.md", "WRITING.md", "profile.yaml", "config.yam
 Sync-Dir "assets"
 
 # 3. 自定义后端插件（不拷官方自带的 google/qqbot/weixin 等）
-foreach ($p in @("image_gen", "zermo-director", "zermo-mind", "zermo-publish")) {
+foreach ($p in @("image_gen", "zermo-director", "zermo-mind", "zermo-publish", "zermo-secret")) {
   Sync-Dir "plugins\$p"
 }
 

@@ -13,6 +13,7 @@ plugins:
     - zermo-director
     - zermo-mind
     - zermo-publish
+    - zermo-secret
   auto_update_check_hours: 0
   auto_apply: false
   disabled:
