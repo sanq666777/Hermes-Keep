@@ -55,8 +55,8 @@ if (-not $NoMoveToD -and (Test-Path "D:\")) {
   Write-Host "`n[1/5] 直接部署到默认目录: $hermesHome" -ForegroundColor Cyan
 }
 
-# 2. 还原灵魂、记忆系统、插件、前端补丁、技能、工具和子智能体
-Write-Host "`n[2/5] 还原灵魂、记忆、插件、前端补丁与技能..." -ForegroundColor Cyan
+# 2. 还原灵魂、记忆系统、插件、前端补丁、技能和基础配置
+Write-Host "`n[2/4] 还原灵魂、记忆、插件、前端补丁与技能..." -ForegroundColor Cyan
 function Copy-KeepFile($rel, [switch]$SkipIfExists) {
   $src = Join-Path $KeepDir $rel
   $dst = Join-Path $hermesHome $rel
@@ -83,7 +83,7 @@ function Copy-KeepDir($rel) {
 foreach ($f in @("SOUL.md", "DEEP.md", "WRITING.md", "profile.yaml", "ui-preferences.json")) {
   Copy-KeepFile $f
 }
-foreach ($d in @("assets", "plugins", "desktop-plugins", "skills", "profiles")) {
+foreach ($d in @("assets", "plugins", "desktop-plugins", "skills")) {
   Copy-KeepDir $d
 }
 

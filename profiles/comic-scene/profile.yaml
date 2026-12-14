@@ -1,6 +1,0 @@
-display_name: 场景设计师
-description: 按切场景节点提取全部场景并做剧情驱动美术设计，输出空场景母版中文提示词；锁死同时空一致性与开头光线基调，不写分镜，不写人物
-description_auto: false
-ui_meta:
-  hermes-bots:
-    title: 场景设计师

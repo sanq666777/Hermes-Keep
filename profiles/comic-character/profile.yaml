@@ -1,6 +1,0 @@
-display_name: 人物设计师
-description: 从小说原文推导全部出场人物（含配角与群像），按剧情气质定妆并输出四宫格角色设定稿中文提示词；不套颜值模板，不写剧本正文，不编译分镜
-description_auto: false
-ui_meta:
-  hermes-bots:
-    title: 人物设计师

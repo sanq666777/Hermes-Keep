@@ -1,6 +1,0 @@
-display_name: 漫剧编剧
-description: 严格执行《小说转AI漫剧剧本》七锁一表，在导演给定的范围和取舍清单下输出可拍的三行正文剧本；不擅自改变取舍范围，不改原文台词，不写分镜提示词。
-description_auto: false
-ui_meta:
-  hermes-bots:
-    title: 漫剧编剧

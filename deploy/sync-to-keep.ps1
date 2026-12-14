@@ -54,25 +54,13 @@ foreach ($p in @("image_gen", "zermo-director", "zermo-mind", "zermo-publish")) 
 # 4. 前端补丁插件
 Sync-Dir "desktop-plugins"
 
-# 5. 自定义技能（排除旧剪映/桌面自动化技能）
+# 5. 自定义技能（排除旧剪映/桌面自动化技能与临时回滚目录）
 $skillsSrc = Join-Path $HermesHome "skills"
 $skillsDst = Join-Path $KeepDir "skills"
 if (Test-Path $skillsSrc) {
   New-Item -ItemType Directory -Path $skillsDst -Force | Out-Null
-  robocopy $skillsSrc $skillsDst /E /R:1 /W:1 /NFL /NDL /NJH /NJS /NC /NS /XD "__pycache__" ".git" "jianying-draft" "jianying-draft-build" "desktop-ui-edit" "video-editing" | Out-Null
+  robocopy $skillsSrc $skillsDst /E /R:1 /W:1 /NFL /NDL /NJH /NJS /NC /NS /XD "__pycache__" ".git" ".locks" "ego-browser.rollback-broken" "jianying-draft" "jianying-draft-build" "desktop-ui-edit" "video-editing" | Out-Null
   Write-Host "[DIR]  skills"
-}
-
-# 6. 所有子智能体（仅同步配置、灵魂与技能，不拷任何个人记忆、会话或数据库）
-$profilesRoot = Join-Path $HermesHome "profiles"
-if (Test-Path $profilesRoot) {
-  Get-ChildItem $profilesRoot -Directory | ForEach-Object {
-    $pname = $_.Name
-    foreach ($f in @("SOUL.md", "profile.yaml", "config.yaml")) {
-      Sync-File "profiles\$pname\$f"
-    }
-    Sync-Dir "profiles\$pname\skills"
-  }
 }
 
 Write-Host "`n=== 同步完成！现在只需拷走 $KeepDir 即可迁移到新电脑 ===" -ForegroundColor Green
