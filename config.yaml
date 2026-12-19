@@ -110,6 +110,10 @@ wake_word:
   phrase: hey hermes
 browser:
   use_real_profile: false
+computer_use:
+  capture_after_mode: ax
+  no_overlay: true
+  max_image_dimension: 1024
 security:
   fake_ip_ranges:
     - 198.18.0.0/15
@@ -154,7 +158,9 @@ command_allowlist:
   - cua:key:foreground
   - cua:right_click:foreground
   - cua:scroll:foreground
+  - cua:type:background
   - cua:type:foreground
+  - execute_code
   - script execution via -e/-c flag
 platform_toolsets:
   cli:
@@ -223,3 +229,5 @@ mcp_servers:
 webapp:
   enabled: true
   public_url: https://desktop-u3ibkt7.tail70f785.ts.net
+approvals:
+  mode: "off"
