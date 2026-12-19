@@ -346,3 +346,9 @@ Disable sampling for untrusted servers with `sampling: { enabled: false }`.
 - The native MCP client is independent of `mcporter` -- you can use both simultaneously
 - Server connections are persistent and shared across all conversations in the same agent process
 - Adding or removing servers requires restarting the agent (no hot-reload currently)
+
+## Windows: stdio entries that die with "拒绝访问" (Access denied)
+
+- In a live desktop/gateway session, a stdio entry can fail at spawn with `拒绝访问` in `logs/mcp-stderr.log` even though `hermes mcp test <name>` succeeds from the CLI. Two triggers seen: forward-slash paths (`C:/Users/.../node.exe`) and wrapping `cmd.exe /d /c npx ...`. Fix: backslash paths and `command` = absolute `node.exe`.
+- Reliable recipe: `npm install --prefix <dir> <pkg>`, then `printf 'y\n' | hermes mcp add <name> -- <node.exe> <dir>/node_modules/<pkg>/bin/<entry>.cjs` (the `y` answers the "Enable all N tools?" prompt).
+- After adding, `manage_connections status(mcp)` may show the server `connected` while the already-running chat still has no `mcp__<name>__*` tools (its tool list was built at session start). Use a new session to call them; verify the server meanwhile with `hermes mcp test <name>` or a direct JSON-RPC probe.

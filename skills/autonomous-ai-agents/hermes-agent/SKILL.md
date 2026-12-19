@@ -1,7 +1,7 @@
 ---
 name: hermes-agent
 description: "Use, configure, theme, extend, and orchestrate Hermes Agent."
-version: 3.4.0
+version: 3.4.8
 author: Hermes Agent + Teknium
 license: MIT
 platforms: [linux, macos, windows]
@@ -112,6 +112,7 @@ Profiles use `~/.hermes/profiles/<name>/` with the same layout. When a profile i
 | "Can app X use my Nous Portal subscription/OAuth?" | `references/portal-auth-for-third-party-apps.md` |
 | Connecting a messaging platform (Telegram, Discord, Slack, WhatsApp, …) | docs: `/user-guide/messaging` |
 | WeChat/Weixin (微信) login, iLink QR scan, or "do tasks from my phone" | `references/messaging-weixin-login.md` + `scripts/weixin_qr_login.py` + `templates/qr_live_page.html` |
+| Hermes Mobile app: connect a self-hosted gateway (Tailscale Serve/Funnel, OAuth account/team ownership, push pairing, Windows Tailscale login/keep-alive) | `references/mobile-remote-access.md` |
 
 The reference list above is not the feature list — it is the set of topics that
 need more than their docs page. For everything else Hermes ships, fetch

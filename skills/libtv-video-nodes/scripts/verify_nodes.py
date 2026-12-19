@@ -54,12 +54,13 @@ def refs_in(prompt, imgs):
 
 
 def check_nodes(project, bans=()):
-    listing = run(["libtv", "node", "list", "-p", project])
+    # 直接读 project/detail 原始节点数据，避免 `libtv node` CLI 回读时把 {{Mixed N}} 反译成 {{Node i-xxx}} 导致误报。
+    raw_nodes = canvas(project)["nodeList"]
     # 画布上可能有人手动复制的「V01_… - 副本」节点：同名不同 nodeKey、没挂图、提示词是旧的。
     # 不排除会让 19 个节点变成 20 条，验收报出「问题 20/19」这种自相矛盾的数字。
     # 副本是主人的东西，不删不改不重灌。
-    vids = sorted([n for n in listing["nodes"]
-                   if n["type"] == "video" and "副本" not in n["name"]],
+    vids = sorted([n for n in raw_nodes
+                   if n.get("type") == 3 and "副本" not in n.get("name", "")],
                   key=lambda x: x["name"])
     if not vids:
         print("没有视频节点")
@@ -69,8 +70,7 @@ def check_nodes(project, bans=()):
     print("-" * 72)
     bad = []
     for n in vids:
-        d = run(["libtv", "node", n["name"], "-p", project])
-        data = d.get("data", d)
+        data = json.loads(n["data"]) if isinstance(n.get("data"), str) else n.get("data", {})
         p = data["params"]
         prompt = p.get("prompt", "")
         imgs = p.get("imageList") or []
@@ -109,19 +109,19 @@ def check_nodes(project, bans=()):
         dur = s.get("duration")
         if not isinstance(dur, int) or not 2 <= dur <= 30:
             problems.append(f"duration={dur}")
-        if "【项目规格】" not in prompt:
-            problems.append("提示词缺【项目规格】块")
+        if "【项目规格】" in prompt or "目标平台：" in prompt:
+            problems.append("提示词残留【项目规格】/目标平台（平台/模型/比例只在节点参数里设，勿写入提示词）")
         if "画面无字幕、无水印、无无关文字" not in prompt:
             problems.append("缺全局视觉硬锁")
         if "禁止生成任何背景音乐" not in prompt or "No background music" not in prompt:
             problems.append("缺中英双语零 BGM 硬锁")
-        if MODEL.lower() not in prompt.lower():
-            problems.append("提示词【项目规格】里的目标平台没写实际模型全名")
         # 换过转场/运镜/光影写法后，旧术语若还残留在提示词里，模型会收到互斥指令。
-        # 参数全对也可能出废片，属于静默错误，必须单独扫。
+        # 参数全对也可能出废片，属于静默错误，必须单独扫；剥除首尾零 BGM 硬锁避免误伤「配乐」「旋律」等 --ban 词。
+        body_for_ban = re.sub(r"禁止生成任何背景音乐.*?physical SFX only\.", "", prompt)
+        body_for_ban = body_for_ban.replace("画面无字幕、无水印、无无关文字；非剧情所需时不出现游戏UI。禁止生成背景音乐，仅保留剧本对白、明确OS和必要物理音效。", "")
         for w in bans:
-            if w in prompt:
-                problems.append(f"残留废弃术语「{w}」×{prompt.count(w)}")
+            if w in body_for_ban:
+                problems.append(f"残留废弃术语「{w}」×{body_for_ban.count(w)}")
 
         m = re.match(r"(V\d+)", n["name"])
         label = m.group(1) if m else n["name"][:8]

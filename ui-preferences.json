@@ -1,7 +1,7 @@
 {
   "version": 1,
   "generation": "bdbbf36c7b04ebb7",
-  "revision": 58,
+  "revision": 72,
   "values": {
     "hermes.desktop.guidance.v1": "{\"firstTimeSplash\":\"not_applicable\",\"renameSplash\":\"seen\",\"usageStatsOffer\":\"deferred\"}",
     "hermes.desktop.profileColors": "{\"default\":\"#00f2f2\"}",
@@ -9,15 +9,16 @@
     "hermes.desktop.tips.shownAt.v1": "{\"command-palette\":1796808337169,\"composer-mentions\":1796881700850}",
     "hermes.desktop.tips.next.v1": "1796903300851",
     "hermes.desktop.portalArtwork.v1": "ascend",
-    "hermes.desktop.model-presets": "{\"nous::anthropic/claude-fable-5.2\":{\"effort\":\"medium\",\"serviceTier\":\"normal\",\"fast\":false},\"nous::google/gemini-3.1-pro-preview\":{\"effort\":\"medium\",\"serviceTier\":\"normal\",\"fast\":false},\"nous::deepseek/deepseek-v4.1-flash-1017\":{\"effort\":\"medium\",\"serviceTier\":\"normal\",\"fast\":false},\"nous::upstage/solar-mini-4-5:free\":{\"effort\":\"medium\",\"serviceTier\":\"normal\",\"fast\":false},\"magpie::auto/deepseek-v4.1-flash\":{\"effort\":\"medium\",\"serviceTier\":\"normal\",\"fast\":false},\"magpie::ai-studio/gemini-4-neon\":{\"effort\":\"medium\",\"serviceTier\":\"normal\",\"fast\":false},\"magpie-anthropic::agy-cli/gemini-4-neon\":{\"effort\":\"medium\",\"serviceTier\":\"normal\",\"fast\":false},\"magpie::auto/gemini-4-neon\":{\"effort\":\"medium\",\"serviceTier\":\"normal\",\"fast\":false},\"magpie::ai-studio/gemini-4-hydrogen\":{\"effort\":\"medium\",\"serviceTier\":\"normal\",\"fast\":false},\"magpie::auto/glm-5.3-flash\":{\"effort\":\"medium\",\"serviceTier\":\"normal\",\"fast\":false},\"magpie::workbuddy/glm-5.3-flash\":{\"effort\":\"medium\",\"serviceTier\":\"normal\",\"fast\":false},\"magpie::loomy/GLM-5.3-Flash\":{\"effort\":\"medium\",\"serviceTier\":\"normal\",\"fast\":false},\"magpie::auto/gemini-4-hydrogen\":{\"effort\":\"medium\",\"serviceTier\":\"normal\",\"fast\":false},\"magpie::workbuddy-ai/deepseek-v4.1-flash\":{\"effort\":\"medium\",\"serviceTier\":\"normal\",\"fast\":false},\"magpie::auto/hy4flash-free\":{\"effort\":\"medium\",\"serviceTier\":\"normal\",\"fast\":false},\"magpie::workbuddy-ai/hy4flash-free\":{\"effort\":\"medium\",\"serviceTier\":\"normal\",\"fast\":false},\"magpie::workbuddy/hy4flash-free\":{\"effort\":\"medium\",\"serviceTier\":\"normal\",\"fast\":false}}",
+    "hermes.desktop.model-presets": "{\"nous::anthropic/claude-fable-5.2\":{\"effort\":\"medium\",\"serviceTier\":\"normal\",\"fast\":false},\"nous::google/gemini-3.1-pro-preview\":{\"effort\":\"medium\",\"serviceTier\":\"normal\",\"fast\":false},\"nous::deepseek/deepseek-v4.1-flash-1017\":{\"effort\":\"medium\",\"serviceTier\":\"normal\",\"fast\":false},\"nous::upstage/solar-mini-4-5:free\":{\"effort\":\"medium\",\"serviceTier\":\"normal\",\"fast\":false},\"magpie::auto/deepseek-v4.1-flash\":{\"effort\":\"medium\",\"serviceTier\":\"normal\",\"fast\":false},\"magpie::ai-studio/gemini-4-neon\":{\"effort\":\"medium\",\"serviceTier\":\"normal\",\"fast\":false},\"magpie-anthropic::agy-cli/gemini-4-neon\":{\"effort\":\"medium\",\"serviceTier\":\"normal\",\"fast\":false},\"magpie::auto/gemini-4-neon\":{\"effort\":\"medium\",\"serviceTier\":\"normal\",\"fast\":false},\"magpie::ai-studio/gemini-4-hydrogen\":{\"effort\":\"medium\",\"serviceTier\":\"normal\",\"fast\":false},\"magpie::auto/glm-5.3-flash\":{\"effort\":\"medium\",\"serviceTier\":\"normal\",\"fast\":false},\"magpie::workbuddy/glm-5.3-flash\":{\"effort\":\"medium\",\"serviceTier\":\"normal\",\"fast\":false},\"magpie::loomy/GLM-5.3-Flash\":{\"effort\":\"medium\",\"serviceTier\":\"normal\",\"fast\":false},\"magpie::auto/gemini-4-hydrogen\":{\"effort\":\"medium\",\"serviceTier\":\"normal\",\"fast\":false},\"magpie::workbuddy-ai/deepseek-v4.1-flash\":{\"effort\":\"medium\",\"serviceTier\":\"normal\",\"fast\":false},\"magpie::auto/hy4flash-free\":{\"effort\":\"medium\",\"serviceTier\":\"normal\",\"fast\":false},\"magpie::workbuddy-ai/hy4flash-free\":{\"effort\":\"medium\",\"serviceTier\":\"normal\",\"fast\":false},\"magpie::workbuddy/hy4flash-free\":{\"effort\":\"medium\",\"serviceTier\":\"normal\",\"fast\":false},\"magpie::workbuddy/deepseek-v4.1-flash\":{\"effort\":\"medium\",\"serviceTier\":\"normal\",\"fast\":false},\"magpie-anthropic::agy-cli/gemini-4-hydrogen\":{\"effort\":\"high\"}}",
     "hermes.desktop.showAllProfiles": "true",
     "hermes.desktop.chat-text-scale.v1": "100",
     "hermes.desktop.toolView.technical": "false",
     "hermes.desktop.sidebarAgentsGrouped.allProfiles": "true",
     "hermes.desktop.statusbarHidden.v2": "[\"agents\",\"cron\",\"terminal\",\"webhooks\"]",
     "hermes.desktop.tips.retired.v1": "[\"composer-mentions\"]",
-    "hermes-desktop-mode-v1": "system",
-    "hermes.desktop.translucency.v2": "{\"mode\":\"glass\",\"base\":{},\"light\":{},\"dark\":{}}",
-    "hermes.desktop.collapsed-providers": "[\"gemini\"]"
+    "hermes-desktop-mode-v1": "light",
+    "hermes.desktop.translucency.v2": "{\"mode\":\"glass\",\"base\":{},\"light\":{\"intensity\":0},\"dark\":{}}",
+    "hermes.desktop.collapsed-providers": "[\"gemini\"]",
+    "hermes.desktop.edgeHoverReveal.v1": "true"
   }
 }

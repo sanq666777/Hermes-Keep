@@ -37,14 +37,30 @@ providers:
       - group/video
       - auto/deepseek-v4.1-flash
       - auto/glm-5.3-flash
+      - auto/gpt-6-astra
+      - auto/gpt-6.1-sol
       - auto/hy4flash-free
-      - auto/gemini-4-hydrogen
+      - auto/gemini-4-neon
       - api-maas-teleai-com/xing4.1-preview
+      - gpt/gpt-6.3-astra
+      - gpt/gpt-6-astra
+      - gpt/gpt-6.1-sol
       - workbuddy/hy4flash-free
-      - workbuddy/glm-5.3-flash
+      - workbuddy/deepseek-v4.1-flash
       - workbuddy-ai/hy4flash-free
       - workbuddy-ai/deepseek-v4.1-flash
       - loomy/GLM-5.3-Flash
+      - loomy/qwen3.8-flash
+      - loomy/auto
+      - loomy/spark-x2.6
+      - loomy/deepseek-v4.1-flash-1214
+      - loomy/Hy4-Flash
+      - loomy/doubao-seedream-5.5
+      - loomy/Hy-Image-3.5-preview
+      - loomy/doubao-seedream-5-lite
+      - loomy/seedance-2-0-fast
+      - loomy/seedance-2-0
+      - loomy/seedance-2-5
       - trae-cn/deepseek-v4.1-flash
       - ai-studio/gemini-4-hydrogen
     name: magpie
@@ -58,14 +74,14 @@ providers:
     models:
       - kiro/claude-opus-5.5
       - agy-cli/gemini-4-neon
-      - agy-cli/gemini-4-hydrogen
+      - agy-cli/gemini-helium
     name: magpie-anthropic
 model:
-  base_url: http://127.0.0.1:3425
-  api_mode: anthropic_messages
+  base_url: http://127.0.0.1:3425/v1
+  api_mode: chat_completions
   api_key: magpie
-  default: agy-cli/gemini-4-neon
-  provider: magpie-anthropic
+  default: auto/deepseek-v4.1-flash
+  provider: magpie
 voice:
   voice_chat_mode: gemini-live
   gemini_live:
@@ -73,7 +89,11 @@ voice:
 desktop:
   font_family: Atkinson Hyperlegible
 stt:
+  provider: gemini
   language: zh
+  gemini:
+    model: gemini-transcribe-1
+    mode: smart
   local:
     model: small
     initial_prompt: 以下是普通话的句子，使用简体中文。
@@ -97,7 +117,7 @@ image_gen:
   provider: antigravity
 memory:
   provider: zermo-mind
-_config_version: 58
+_config_version: 59
 _default_plugins_installed:
   - google
   - hermes-mobile-app-connector
@@ -105,7 +125,7 @@ _default_plugins_installed:
   - weixin
 gateway:
   multiplex_profiles: true
-  service_install_choice: decline
+  service_install_choice: install
 telemetry:
   shared_metrics:
     enabled: false
@@ -128,6 +148,12 @@ auxiliary:
     timeout: 360
 command_allowlist:
   - command parser limit or malformed executable payload
+  - cua:click:background
+  - cua:click:foreground
+  - cua:drag:foreground
+  - cua:key:foreground
+  - cua:right_click:foreground
+  - cua:scroll:foreground
   - cua:type:foreground
   - script execution via -e/-c flag
 platform_toolsets:
@@ -182,3 +208,18 @@ known_builtin_toolsets:
     - vision
     - web
     - x_search
+mcp_servers:
+  director:
+    command: C:\Users\Administrator\AppData\Local\hermes\tools\node-26.12.1-win32-x64\node.exe
+    args:
+      - D:\hermes\home\plugins\zermo-director\scripts\bridge.mjs
+    env:
+      ZERMO_DIRECTOR_HOME: C:\Users\Administrator\AppData\Local\hermes\director
+  jianying:
+    command: C:\Users\Administrator\AppData\Local\hermes\tools\node-26.12.1-win32-x64\node.exe
+    args:
+      - D:\hermes\home\tools\jianying-mcp\node_modules\@capcut\jianying-mcp\bin\jianying-mcp.cjs
+    enabled: true
+webapp:
+  enabled: true
+  public_url: https://desktop-u3ibkt7.tail70f785.ts.net

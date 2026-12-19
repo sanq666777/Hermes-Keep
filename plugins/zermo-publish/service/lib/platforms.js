@@ -419,6 +419,27 @@ async function douyinIdentity(account) {
   return null
 }
 
+async function xhsIdentity(account) {
+  const s = spec('xiaohongshu')
+  const cookies = browser.storageCookies(account.id).filter((c) => browser.domainHit(c.domain, s.cookieDomains))
+  const cookieStr = cookies.map((c) => c.name + '=' + c.value).join('; ')
+  if (!cookieStr) return null
+  const ua =
+    (account && account.userAgent) ||
+    'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36'
+  try {
+    const r = await fetch('https://creator.xiaohongshu.com/api/galaxy/user/my-info', {
+      headers: { Cookie: cookieStr, 'User-Agent': ua, Referer: 'https://creator.xiaohongshu.com/', Origin: 'https://creator.xiaohongshu.com' }
+    })
+    const j = await r.json().catch(() => null)
+    const u = j && j.data && j.data.userDetail
+    if (u && (u.nickName || u.nickname || u.url || u.avatar)) {
+      return { name: u.nickName || u.nickname || '', avatar: u.url || u.avatar || '' }
+    }
+  } catch {}
+  return null
+}
+
 async function wechatIdentity(ctx) {
   const r = await ctx.apiPost('/auth/auth_data', {
     timestamp: Date.now().toString(), _log_finder_uin: '', _log_finder_id: '', rawKeyBuff: null,
@@ -434,6 +455,10 @@ async function refreshIdentity(account) {
   try {
     if (account.platform === 'douyin') {
       const found = await douyinIdentity(account).catch(() => null)
+      if (found && (found.name || found.avatar)) return applyIdentity(account, found)
+    }
+    if (account.platform === 'xiaohongshu') {
+      const found = await xhsIdentity(account).catch(() => null)
       if (found && (found.name || found.avatar)) return applyIdentity(account, found)
     }
     const ctx = await prepare(account)

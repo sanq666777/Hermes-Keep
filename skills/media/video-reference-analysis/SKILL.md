@@ -80,4 +80,8 @@ ffmpeg -y -ss <t> -i "<scratch>/ref.mp4" -frames:v 1 "<scratch>/style_check.jpg"
 - **碰到 `video_analyze` 报 400 拒收 `video_url` 时擅自改用截图拼图交差** → 截图丢掉运镜和音轨，答非所问。应立刻查 `config.yaml` 里的 `auxiliary.vision` / `auxiliary.video` 模型路由，直接指出配置卡点并等用户切换或确认，不要默默降级。
 - **直接把 4–5 分钟原片整条喂给 `video_analyze`** → 极易超时失败。超过 90 秒一律先压 480p 再按 60–90 秒切片并行分析。
 - **凭 480p 摘要直接给对标片贴“3D 写实”或“三渲二”标签** → 压缩画质与唯美国漫脸模极易混淆底层渲染工艺，导致下游风格定调偏差。涉及画风归类时必须从原片抽 1080p 实帧做 `vision_analyze` 工艺核验。
+- **短链被 `web_extract` 拦就回主人“打不开”** → 抖音分享短链常被 URL 抽取工具判成内网地址（`Blocked: URL targets a private or internal network address`），但 `browser_exec` 打开能正常 302 到播放页。拿不到片源先换浏览器通道，别把工具的拦截说成链接失效。
+- **登录弹窗盖住画面时反复去点关闭** → 关不掉还会反复弹；弹窗不影响取流，直接读 `performance.getEntriesByType('resource')` 拿 `douyinvod.com…mime_type=video_mp4` 直链下载即可。
+- **只想抄开头解说文案时也把整条片喂 `video_analyze`** → 慢，而且转写不逐字。直接 `ffmpeg -t 24 -vf "fps=1/2,scale=960:-1"` 抽前 24 秒帧，`vision_analyze` 用「只读画面底部字幕文字，逐字输出，不要解释」提问——花字字幕烧在画面里，逐帧读得到原文；提问写成「读字幕并描述画面」会拿到大段画面描述，字幕容易被淹没。
 - **误取抖音页面第一个 `<video>` 标签，或遇到 `blob:` 流就卡死** → 抖音网页首标签常是无内容占位文件（`uuu_265.mp4`），新版页面还常用 `blob:` MSE 分离流；应遍历 `<video>`，遇 `blob:` 时从 `performance.getEntriesByType('resource')` 提 `media-video-*` 与 `media-audio-*` 分别下载再用 `ffmpeg -c copy` 合并，并核对文件大小与 `ffprobe` 时长。
+- **把用户对对标片技法的口头印象直接当成片内既定事实照抄** → 用户常把「极浅景深前景虚化 + 偶发抽焦转场」记成「全程呼吸失焦（对焦不上）」；分析时必须用分段 `video_analyze` 与高清原帧 `vision_analyze` 实证核对，在差异化方案中把「对标片实际采用的技法」与「下游需额外补加的效果」拆开写明，避免误判光影与景深成因。

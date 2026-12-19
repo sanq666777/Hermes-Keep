@@ -13,7 +13,10 @@
       "no_agent": false,
       "monitor_script": "proactive_heartbeat.py",
       "monitor_url": null,
-      "monitor_state": null,
+      "monitor_state": {
+        "last_output_hash": "1da362081379236481840be544461c6c390b996281328f58070570ba74dda33c",
+        "last_changed_at": "2026-12-19T11:06:18.216936+08:00"
+      },
       "context_from": null,
       "schedule": {
         "kind": "interval",
@@ -23,18 +26,18 @@
       "schedule_display": "every 15m",
       "repeat": {
         "times": null,
-        "completed": 0
+        "completed": 159
       },
       "enabled": true,
       "state": "scheduled",
       "paused_at": null,
       "paused_reason": null,
       "created_at": "2026-12-14T13:33:30.522939+08:00",
-      "next_run_at": "2026-12-14T13:48:30.615119+08:00",
-      "last_run_at": null,
-      "last_status": null,
+      "next_run_at": "2026-12-19T11:21:17.694401+08:00",
+      "last_run_at": "2026-12-18T22:58:58.983547+08:00",
+      "last_status": "ok",
       "last_error": null,
-      "last_delivery_error": null,
+      "last_delivery_error": "live adapter send failed: iLink sendmessage session not ready: ret=-2 errcode=None errmsg=prepare failed — the user must send the bot a message first (or re-pair); live adapter delivery to weixin:o9cq802OxePiuJD1gyBP0OoS5C68@im.wechat failed: iLink sendmessage session not ready: ret=-2 errcode=None errmsg=prepare failed — the user must send the bot a message first (or re-pair); delivery error: Weixin send failed: iLink sendmessage session not ready: ret=-2 errcode=None errmsg=prepare failed — the user must send the bot a message first (or re-pair) (target weixin:o9cq802OxePiuJD1gyBP0OoS5C68@im.wechat)",
       "last_delivery_unverified": null,
       "last_failure": null,
       "failure_streak": 0,
@@ -44,8 +47,22 @@
       "workdir": null,
       "failure_deliver": "local",
       "timezone": "Asia/Shanghai",
-      "catch_up": false
+      "catch_up": false,
+      "last_dispatch": {
+        "scheduled_at": "2026-12-19T11:06:17.583568+08:00",
+        "dispatched_at": "2026-12-19T11:06:17.595052+08:00",
+        "lateness_seconds": 0.0,
+        "kind": "on_time"
+      },
+      "fire_claim": {
+        "at": "2026-12-19T11:14:17.993664+08:00",
+        "by": "DESKTOP-U3IBKT7:31252:124502cb79aa43c5a10d34c342884247"
+      },
+      "last_run_silent": true,
+      "canonical_completions": [
+        "8cb6cdce82084eb39c3040e987dbff9b"
+      ]
     }
   ],
-  "updated_at": "2026-12-14T13:33:30.624287+08:00"
+  "updated_at": "2026-12-19T11:14:18.003420+08:00"
 }

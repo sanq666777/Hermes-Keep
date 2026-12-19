@@ -92,7 +92,7 @@ if (projectUrl && curUrl !== projectUrl) {
   for (let attempt = 0; attempt < 10; attempt++) {
     clickedNew = await page.evaluate(() => {
       const btns = [...document.querySelectorAll("button")];
-      const b = btns.find((x) => {
+      let b = btns.find((x) => {
         const t = (x.innerText || "").trim();
         return t.includes("新建项目") || t.includes("New project");
       });
@@ -100,6 +100,12 @@ if (projectUrl && curUrl !== projectUrl) {
         b.click();
         return true;
       }
+      // Flow新版首页需先切到「项目 / Projects」面板才显示「新建项目」
+      const projTab = btns.find((x) => {
+        const t = (x.innerText || "").trim();
+        return t.includes("项目") || t.includes("Projects");
+      });
+      if (projTab) projTab.click();
       return false;
     });
     if (clickedNew) break;

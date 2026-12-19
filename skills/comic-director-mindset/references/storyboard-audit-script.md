@@ -4,31 +4,42 @@
 
 ## 1. 编号 / 镜头 / 时长三账对齐
 
+优先直接调用 `v8-comic-storyboard` 技能自带的只读验算脚本 `scripts/audit_v8_storyboard.py <分镜.txt> <剧本.txt> --cap <本集上限>`；如需手写轻量片段，用分节标题切第三部分，不要硬编码行号：
+
 ```python
-third = '\n'.join(text.split('\n')[317:])          # 从第三部分起
-blocks = re.split(r'【视频编号(\d{2})】', third)
-for i in range(1, len(blocks), 2):
-    body = blocks[i+1]
-    dur  = float(re.search(r'总时长：([\d.]+)秒', body).group(1))
-    durs = [float(x) for x in re.findall(r'【镜头(\d{2})】([\d.]+)s', body)]
-    assert abs(sum(durs) - dur) < 0.05, f'编号{blocks[i]} 镜和{sum(durs)}≠{dur}'
+third = text.split('第三部分：【纯视频生成提示词】', 1)[1]
+blocks = re.split(r'(?=【视频编号\d{2}】)', third)[1:]
+for b in blocks:
+    num = re.match(r'【视频编号(\d{2})】', b).group(1)
+    dur = float(re.search(r'总时长：([\d.]+)秒', b).group(1))
+    durs = [float(x) for x in re.findall(r'【镜头\d{2}】([\d.]+)s', b.split('【承接视频编号')[0])]
+    assert abs(sum(durs) - dur) < 0.05, f'编号{num} 镜和{sum(durs)}≠{dur}'
 ```
 
-- 镜和必须逐块等于总时长，差 0.05 秒以上即打回。
-- 全片总时长 ÷ 总镜数 = 均镜，与指标对比。
+- 镜和必须逐块等于总时长，差 0.05 秒以上即打回；同时核对单镜口播语速（净字数去标点 ÷ 镜长 ≤ 6.8 字/秒），防肉眼漏掉 6.8–7.0 字/秒的边缘超速镜。
+- 全片总时长 ÷ 总镜数 = 均镜，与指标对比；同步回查第一部分导演表各编号时长/镜数与第三部分是否一致。
 - 列出所有 `>4.0s` 的镜头，逐一对照控制卡批准的例外清单；多一个就是偷懒长镜，少一个说明破格设计被砍。
+- 核查 `V01` 首句台词落位（脚本直接打印 `V01 first dialogue: SXX (t=X.Xs)`）：若第 1 镜为无台词环境扫拍或前景静物铺垫、把首句台词推迟到第 2 镜以后，直接打回重写开场，避免短剧黄金 3 秒被空镜耗光。
 
-## 2. 台词逐字：整串比对，不是逐句比对
+## 2. 台词逐字：只抽 `配音指令：` 后的台词并整串比对
 
-长台词会被按语义分段拆到多个镜头，逐句比对必然报「缺失」。正确做法是把两边所有引号内容**各自拼接成一整串**再比：
+长台词会被按语义分段拆到多个镜头，逐句比对必然报「缺失」；同时 `声音与台词：` 行里常夹带 `“啪”`、`“叮——”`、`“嘀”` 等音效拟声引号，直接 `re.findall(r'“(.*?)”', line)` 会把音效词混进台词串造成误报。正确做法是**只抽每个 `配音指令：` 段末尾的 `：“...”` 并整串拼接比对**：
 
 ```python
-script = ''.join(re.search(r'：“(.*)”\s*$', l).group(1) for l in script_lines if re.search(r'：“(.*)”\s*$', l))
-board  = ''.join(re.findall(r'“(.*?)”', l) for l in sb_lines if l.startswith('声音与台词'))
-assert script == board
+script = ''.join(re.findall(r'：“(.*)”\s*$', script_text, flags=re.M))
+board_parts = []
+for l in sb_lines:
+    if l.startswith('声音与台词'):
+        for seg in l.split('配音指令：')[1:]:
+            if '：“' in seg:
+                body = seg[seg.rfind('：“') + 2:]
+                board_parts.append(body[:body.find('”')])
+assert script == ''.join(board_parts)
 ```
 
-相等即 100% 还原；不等再退回去逐句 diff 找断点。字数不符时注意：含标点与净字数会差一截，别拿两个口径互相对账。
+相等即 100% 还原；不等再退回去逐字符 diff 找断点。字数不符时注意：含标点与净字数会差一截，别拿两个口径互相对账。
+
+- 同步扫描第三部分正文（扣除固定视觉硬锁原句后）是否混入 `P0/P1/P2/Seedance/V8/BGM/配乐/夜间筛光/OOC` 等元标签或网文简称，发现即清零。
 
 ## 3. 场次边界：多场景块要按 A/B/C 分拆读
 
